@@ -1,0 +1,11 @@
+# Data inputs and outputs (large, kept out of git)
+*.gpkg
+*.parquet
+*.geojson
+*.pmtiles
+data/
+maps/
+
+# Python
+__pycache__/
+.venv/

@@ -1,0 +1,5 @@
+*
+!pyproject.toml
+!uv.lock
+!dep_buildings
+!tests
