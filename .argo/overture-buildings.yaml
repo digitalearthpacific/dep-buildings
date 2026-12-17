@@ -1,7 +1,7 @@
 # Extract Overture buildings for the DEP countries and publish them to S3.
 # Submit by hand on the prod cluster:
 #   argo submit -n argo .argo/overture-buildings.yaml
-# Override a parameter with e.g. -p release=2026-12-16.0
+# Override a parameter with e.g. -p release=latest
 apiVersion: argoproj.io/v1alpha1
 kind: Workflow
 metadata:
@@ -18,9 +18,9 @@ spec:
   arguments:
     parameters:
     - name: image-tag
-      value: "latest" # ghcr.io/digitalearthpacific/dep-buildings tag
+      value: "v0.2.0" # ghcr.io/digitalearthpacific/dep-buildings tag
     - name: release
-      value: "latest" # Overture release, e.g. 2026-12-16.0, or "latest"
+      value: "2026-12-16.0" # Overture release, or "latest" for the newest
     - name: bucket
       value: "dep-public-prod" # Outputs go to s3://<bucket>/dep_overture_buildings/
   templates:

@@ -84,18 +84,19 @@ all tests inside the Docker image before pushing it.
 
 ## Running on Argo
 
-The workflow runs on the DEP prod Argo cluster and is started by hand. It uses
-the newest Overture release that is at least two days old unless told otherwise.
+The workflow runs on the DEP prod Argo cluster and is started by hand. By
+default it uses Overture release `2026-12-16.0` and image tag `v0.2.0`.
 
 ```bash
 argo submit -n argo .argo/overture-buildings.yaml
-argo submit -n argo .argo/overture-buildings.yaml -p release=2026-12-16.0
+argo submit -n argo .argo/overture-buildings.yaml -p release=latest
 ```
 
 Parameters (see `.argo/overture-buildings.yaml`):
 
-- `image-tag`: tag of `ghcr.io/digitalearthpacific/dep-buildings` (default `latest`)
-- `release`: Overture release (default `latest`)
+- `image-tag`: tag of `ghcr.io/digitalearthpacific/dep-buildings` (default `v0.2.0`)
+- `release`: Overture release (default `2026-12-16.0`; `latest` uses the newest
+  release that is at least two days old)
 - `bucket`: output bucket (default `dep-public-prod`)
 
 The image is built from the `Dockerfile` and pushed to the GitHub Container
