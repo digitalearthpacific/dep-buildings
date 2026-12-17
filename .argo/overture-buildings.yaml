@@ -15,6 +15,18 @@ spec:
   ttlStrategy:
     secondsAfterSuccess: 3600
     secondsAfterFailure: 86400
+  # Stop Karpenter from removing the node while the extract runs
+  podMetadata:
+    annotations:
+      karpenter.sh/do-not-disrupt: "true"
+  # Spot tier on private subnets; all inputs are in us-west-2 S3, so no NAT cost
+  nodeSelector:
+    dep/workload: data-processing
+  tolerations:
+  - key: dep/workload
+    operator: Equal
+    value: data-processing
+    effect: NoSchedule
   arguments:
     parameters:
     - name: image-tag
