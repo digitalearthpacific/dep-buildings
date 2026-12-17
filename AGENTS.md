@@ -9,7 +9,7 @@ Extracts building footprints from Overture Maps for the Pacific Island countries
 ## Environment
 
 - Python is managed with `uv` (`uv sync`, `uv run python ...`). Dependencies: `duckdb` (the extract), `geopandas` and `boto3` (the upload).
-- There are no tests or lint configuration.
+- Tests are in `tests/` (`uv run pytest`). Most read Overture and DEP data over the network; `uv run pytest -m "not network"` skips them, and the PMTiles test is skipped without `tippecanoe`. CI runs them in the Dockerfile's `test` stage before pushing the image. There is no lint configuration.
 
 ## Running
 
@@ -21,7 +21,7 @@ The script uses paths relative to the repository root (e.g. `data/...`), so run 
 ## Pipeline
 
 **Extract** (`overture_buildings.py`): Overture Maps is the only source (in the DEP countries it is ~99.96% OpenStreetMap, so the OSM pipeline was dropped). Outputs, fields and Argo usage are in `README.md`. What the README doesn't cover:
-   - "latest" comes from the `latest` field of Overture's STAC catalog (`stac.overturemaps.org/catalog.json`).
+   - "latest" is the newest release folder in `s3://overturemaps-us-west-2/release/` that is at least two days old. Overture's STAC catalog (`stac.overturemaps.org`) intermittently returns HTTP 429, and Overture uploads a release on its release day, so a lag of two days avoids a partly uploaded release. Overture keeps releases for only 60 days, so don't pin a release in tests.
    - DuckDB queries one EEZ polygon at a time so the `bbox` filter skips Parquet row groups outside it; a single spatial join would lose that. A building belongs to the polygon containing its bbox centre, so it is counted once (the old division-area join duplicated buildings ~4.7×).
    - Build file names with f-strings, not `Path.with_suffix`, because releases end in `.0`.
    - The Argo workflow uses the `public-bucket-writer` service account and is not in `dep-flux`. It is unconfirmed that this account can write to `dep-public-prod`; in `dep-flux` it only writes to `dep-public-staging`.

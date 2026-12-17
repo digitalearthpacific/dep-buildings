@@ -12,26 +12,28 @@ Run from the repository root:
 """
 
 import argparse
-import json
 import re
 import subprocess
-import urllib.request
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import boto3
 import duckdb
 import geopandas as gpd
+from botocore import UNSIGNED
+from botocore.config import Config
 
 OUTPUT_PREFIX = "dep_overture_buildings"
+RELEASE_PATTERN = re.compile(r"\d{4}-\d{2}-\d{2}\.\d+")
 
 
 def main() -> None:
     args = parse_args()
-    release = latest_release() if args.release == "latest" else args.release
+    release = newest_settled_release() if args.release == "latest" else args.release
     print(f"Using Overture release {release}")
 
     connection = connect()
-    extract_buildings(connection, release)
+    extract_buildings(connection, release, load_eez_parts())
     outputs = write_outputs(connection, Path(args.output_folder), release)
 
     if args.output_bucket:
@@ -44,7 +46,8 @@ def parse_args() -> argparse.Namespace:
         "--release",
         default="latest",
         type=release_name,
-        help="Overture release, e.g. 2026-12-16.0, or 'latest' (default)",
+        help="Overture release, e.g. 2026-12-16.0, or 'latest' (default): the "
+        "newest release that is at least two days old",
     )
     parser.add_argument(
         "--output-folder", default="data", help="Local folder for the outputs"
@@ -58,17 +61,38 @@ def parse_args() -> argparse.Namespace:
 
 def release_name(value: str) -> str:
     """Check a --release value. It goes into SQL, so it must look like 2026-12-16.0."""
-    if value != "latest" and not re.fullmatch(r"\d{4}-\d{2}-\d{2}\.\d+", value):
+    if value != "latest" and not RELEASE_PATTERN.fullmatch(value):
         raise argparse.ArgumentTypeError(
             f"'{value}' is not an Overture release like 2026-12-16.0 or 'latest'"
         )
     return value
 
 
-def latest_release() -> str:
-    """Newest Overture release, as named in Overture's STAC catalog."""
-    with urllib.request.urlopen("https://stac.overturemaps.org/catalog.json") as response:
-        return json.load(response)["latest"]
+def newest_settled_release() -> str:
+    """Newest Overture release that is at least two days old.
+
+    Reads the release folders in Overture's bucket instead of its STAC catalog,
+    which often refuses requests (HTTP 429). Overture uploads a release on its
+    release day, so skipping the last two days avoids a partly uploaded one.
+    """
+    s3 = boto3.client(
+        "s3", region_name="us-west-2", config=Config(signature_version=UNSIGNED)
+    )
+    folders = s3.list_objects_v2(
+        Bucket="overturemaps-us-west-2", Prefix="release/", Delimiter="/"
+    ).get("CommonPrefixes", [])
+    releases = [folder["Prefix"].split("/")[1] for folder in folders]
+
+    # Release names start with their date, e.g. 2026-12-16.0
+    cutoff = (datetime.now(timezone.utc) - timedelta(days=2)).date().isoformat()
+    settled = [
+        release
+        for release in releases
+        if RELEASE_PATTERN.fullmatch(release) and release[:10] <= cutoff
+    ]
+    if not settled:
+        raise RuntimeError(f"No Overture release from {cutoff} or earlier in {releases}")
+    return max(settled)
 
 
 def connect() -> duckdb.DuckDBPyConnection:
@@ -79,8 +103,10 @@ def connect() -> duckdb.DuckDBPyConnection:
     return connection
 
 
-def extract_buildings(connection: duckdb.DuckDBPyConnection, release: str) -> None:
-    """Fill a `buildings` table (EPSG:4326) with the buildings in every DEP EEZ."""
+def extract_buildings(
+    connection: duckdb.DuckDBPyConnection, release: str, eez_parts: gpd.GeoDataFrame
+) -> None:
+    """Fill a `buildings` table (EPSG:4326) with the buildings in the given EEZ polygons."""
     connection.sql(
         """
         CREATE TABLE buildings (
@@ -92,7 +118,7 @@ def extract_buildings(connection: duckdb.DuckDBPyConnection, release: str) -> No
     )
     # Query each EEZ polygon separately so the bounding-box filter lets
     # DuckDB skip the parts of the Overture files outside it
-    for eez_part in load_eez_parts().itertuples():
+    for eez_part in eez_parts.itertuples():
         added = add_buildings(connection, release, eez_part)
         print(f"{eez_part.ISO_Ter1}: {added:,} buildings")
     total = connection.sql("SELECT count(*) FROM buildings").fetchone()[0]

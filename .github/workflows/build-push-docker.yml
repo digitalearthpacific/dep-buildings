@@ -45,6 +45,18 @@ jobs:
             type=raw,value=latest,enable={{is_default_branch}}
             type=ref,event=tag
 
+      - name: Build test image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          target: test
+          load: true
+          tags: dep-buildings-test
+          cache-from: type=gha
+
+      - name: Run tests
+        run: docker run --rm dep-buildings-test
+
       # Pull requests only check that the image builds
       - name: Build and push
         uses: docker/build-push-action@v6

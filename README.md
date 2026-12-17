@@ -63,17 +63,29 @@ uv sync
 uv run python dep_buildings/overture_buildings.py
 ```
 
-This uses the newest Overture release and writes the outputs to `data/`. Options:
+This uses the newest Overture release that is at least two days old, which skips
+a release still being uploaded, and writes the outputs to `data/`. Options:
 
 - `--release 2026-12-16.0`: use a specific release instead of the newest
 - `--output-folder <folder>`: write somewhere other than `data/`
 - `--output-bucket <bucket>`: also upload to `s3://<bucket>/dep_overture_buildings/`
   (uses your AWS credentials). Nothing is uploaded without this option.
 
+## Tests
+
+```bash
+uv run pytest                  # all tests; most read data over the network
+uv run pytest -m "not network" # offline tests only
+```
+
+The network tests extract Tuvalu from Overture, which takes about a minute. The
+PMTiles test is skipped if `tippecanoe` isn't installed. The GitHub Action runs
+all tests inside the Docker image before pushing it.
+
 ## Running on Argo
 
 The workflow runs on the DEP prod Argo cluster and is started by hand. It uses
-the newest Overture release unless told otherwise.
+the newest Overture release that is at least two days old unless told otherwise.
 
 ```bash
 argo submit -n argo .argo/overture-buildings.yaml
