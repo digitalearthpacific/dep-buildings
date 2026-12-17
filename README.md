@@ -91,14 +91,6 @@ Registry by the GitHub Action in `.github/workflows/build-push-docker.yml` on
 every push to `main` and every release. Pull requests only check that the image
 builds.
 
-## Other scripts
-
-- `dep_buildings/compare_datasets.py` counts buildings per country in OSM,
-  Overture and the SPC PCRAFI 2024 building datasets, and writes
-  `data/comparison.csv`. It expects the input files in `data/`.
-- `dep_buildings/vida_buildings.py` and `dep_buildings/vida.sql` are an
-  unfinished extract of the VIDA combined Google/Microsoft/OSM building dataset.
-
 ## License
 
 The code is under the license in `LICENSE`. Overture's building data is
