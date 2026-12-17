@@ -6,5 +6,7 @@ readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [
     "apache-sedona[db]>=1.8.0",
+    "boto3>=1.45.2",
+    "duckdb>=1.5.6",
     "geopandas>=1.1.1",
 ]

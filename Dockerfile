@@ -1,16 +1,19 @@
-FROM ghcr.io/osgeo/gdal:ubuntu-full-3.8.4
+# Build tippecanoe (makes the PMTiles file)
+FROM debian:bookworm-slim AS tippecanoe
+RUN apt-get update && apt-get install -y build-essential git libsqlite3-dev zlib1g-dev
+RUN git clone --depth 1 --branch 2.79.0 https://github.com/felt/tippecanoe /tippecanoe \
+    && make -C /tippecanoe -j \
+    && make -C /tippecanoe install
 
-RUN apt-get update && apt-get install -y \
-    git \
-    build-essential \
-    libsqlite3-dev \
-    zlib1g-dev \
-    && apt-get autoclean \
-    && apt-get autoremove \
-    && rm -rf /var/lib/{apt,dpkg,cache,log}
+FROM ghcr.io/astral-sh/uv:python3.10-bookworm-slim
+COPY --from=tippecanoe /usr/local/bin/tippecanoe /usr/local/bin/tippecanoe
 
-RUN git clone https://github.com/mapbox/tippecanoe /tmp/tippecanoe
-WORKDIR /tmp/tippecanoe
+WORKDIR /code
+COPY pyproject.toml uv.lock ./
+RUN uv sync --frozen --no-dev --no-install-project
+ENV PATH="/code/.venv/bin:$PATH" PYTHONUNBUFFERED=1
 
-RUN make \
-  && make install
+# Install DuckDB extensions now so runs don't download them
+RUN python -c "import duckdb; duckdb.sql('INSTALL spatial; INSTALL httpfs')"
+
+COPY dep_buildings dep_buildings

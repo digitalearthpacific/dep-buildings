@@ -1,0 +1,48 @@
+# Extract Overture buildings for the DEP countries and publish them to S3.
+# Submit by hand on the prod cluster:
+#   argo submit -n argo .argo/overture-buildings.yaml
+# Override a parameter with e.g. -p release=2026-12-16.0
+apiVersion: argoproj.io/v1alpha1
+kind: Workflow
+metadata:
+  generateName: dep-overture-buildings-
+  namespace: argo
+spec:
+  entrypoint: extract
+  serviceAccountName: public-bucket-writer
+  podGC:
+    strategy: OnWorkflowSuccess
+  ttlStrategy:
+    secondsAfterSuccess: 3600
+    secondsAfterFailure: 86400
+  arguments:
+    parameters:
+    - name: image-tag
+      value: "latest" # ghcr.io/digitalearthpacific/dep-buildings tag
+    - name: release
+      value: "latest" # Overture release, e.g. 2026-12-16.0, or "latest"
+    - name: bucket
+      value: "dep-public-prod" # Outputs go to s3://<bucket>/dep_overture_buildings/
+  templates:
+  - name: extract
+    retryStrategy:
+      limit: "2"
+      retryPolicy: OnError
+    container:
+      image: "ghcr.io/digitalearthpacific/dep-buildings:{{ workflow.parameters.image-tag }}"
+      resources:
+        requests:
+          memory: 8Gi
+          cpu: 4
+        limits:
+          memory: 16Gi
+          cpu: 8
+      command: [ python ]
+      args:
+      - dep_buildings/overture_buildings.py
+      - --release
+      - "{{ workflow.parameters.release }}"
+      - --output-folder
+      - /tmp/output
+      - --output-bucket
+      - "{{ workflow.parameters.bucket }}"
