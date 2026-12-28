@@ -69,6 +69,8 @@ def test_write_outputs_names_files_by_release(tuvalu_extract, tmp_path):
         f"dep_overture_buildings_{release}.pmtiles",
     ]
     assert outputs[1].read_bytes()[:7] == b"PMTiles"
+    # IDs make tiles of dense areas so big that buildings are dropped
+    assert "id" not in pyogrio.read_info(outputs[1], layer="buildings")["fields"]
     # The temporary FlatGeobuf used to make the PMTiles file is removed
     assert sorted(Path(tmp_path).iterdir()) == sorted(outputs)
 

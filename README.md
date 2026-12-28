@@ -24,7 +24,7 @@ Each building has these fields:
 
 | Field | Description |
 |---|---|
-| `id` | Overture's stable building ID |
+| `id` | Overture's stable building ID (GeoPackage only, to keep the tiles small) |
 | `ISO_Ter1` | Three-letter code of the country whose exclusive economic zone (EEZ) contains the building |
 | `source` | Where the footprint came from, e.g. `OpenStreetMap` or `Microsoft ML Buildings` |
 | `subtype`, `class` | Building type, e.g. `residential` / `house` |
@@ -85,7 +85,7 @@ all tests inside the Docker image before pushing it.
 ## Running on Argo
 
 The workflow runs on the DEP prod Argo cluster and is started by hand. By
-default it uses Overture release `2026-12-16.0` and image tag `v0.2.0`.
+default it uses Overture release `2026-12-16.0` and image tag `v0.2.1`.
 
 ```bash
 argo submit -n argo .argo/overture-buildings.yaml
@@ -94,7 +94,7 @@ argo submit -n argo .argo/overture-buildings.yaml -p release=latest
 
 Parameters (see `.argo/overture-buildings.yaml`):
 
-- `image-tag`: tag of `ghcr.io/digitalearthpacific/dep-buildings` (default `v0.2.0`)
+- `image-tag`: tag of `ghcr.io/digitalearthpacific/dep-buildings` (default `v0.2.1`)
 - `release`: Overture release (default `2026-12-16.0`; `latest` uses the newest
   release that is at least two days old)
 - `bucket`: output bucket (default `dep-public-prod`)
