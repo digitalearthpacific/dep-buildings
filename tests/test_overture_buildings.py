@@ -10,6 +10,7 @@ import shutil
 from datetime import date, timedelta
 from pathlib import Path
 
+import geopandas as gpd
 import pyogrio
 import pytest
 
@@ -69,10 +70,32 @@ def test_write_outputs_names_files_by_release(tuvalu_extract, tmp_path):
         f"dep_overture_buildings_{release}.pmtiles",
     ]
     assert outputs[1].read_bytes()[:7] == b"PMTiles"
-    # IDs make tiles of dense areas so big that buildings are dropped
-    assert "id" not in pyogrio.read_info(outputs[1], layer="buildings")["fields"]
     # The temporary FlatGeobuf used to make the PMTiles file is removed
     assert sorted(Path(tmp_path).iterdir()) == sorted(outputs)
+
+
+@pytest.mark.skipif(shutil.which("tippecanoe") is None, reason="needs tippecanoe")
+def test_tiles_keep_all_buildings_in_dense_areas(tmp_path):
+    connection = overture_buildings.connect()
+    no_eez_parts = gpd.GeoDataFrame({"ISO_Ter1": []}, geometry=[])
+    overture_buildings.extract_buildings(connection, "", no_eez_parts)
+    # 40,000 buildings about 10 m wide, all inside one zoom 13 tile. Their
+    # unique names alone take the tile over tippecanoe's default size limit
+    connection.sql(
+        """
+        INSERT INTO buildings (id, name, geometry)
+        SELECT uuid(), md5(x || '-' || y) || md5(y || '-' || x),
+               ST_MakeEnvelope(lon, lat, lon + 0.0001, lat + 0.0001)
+        FROM (SELECT x, y, 0.004 + x * 0.00017 AS lon, 0.004 + y * 0.00017 AS lat
+              FROM range(200) columns(x), range(200) rows(y))
+        """
+    )
+    pmtiles = tmp_path / "buildings.pmtiles"
+    overture_buildings.write_pmtiles(connection, pmtiles)
+
+    info = pyogrio.read_info(pmtiles, layer="buildings", ZOOM_LEVEL=13)
+    assert info["features"] == building_count(connection)
+    assert "id" not in info["fields"]
 
 
 @pytest.fixture(scope="module")

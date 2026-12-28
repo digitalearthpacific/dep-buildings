@@ -208,11 +208,13 @@ def write_pmtiles(connection: duckdb.DuckDBPyConnection, output: Path) -> None:
         WITH (FORMAT GDAL, DRIVER 'FlatGeobuf', SRS 'EPSG:4326')
         """
     )
-    # Leave out the long building IDs. With them, tiles of dense areas go over
-    # tippecanoe's size limit and it drops most of their buildings
+    # By default tippecanoe simplifies tiles over 500 KB, which loses most of the
+    # buildings in dense areas, so turn that limit off. Leaving out the long
+    # building IDs keeps the tiles small without it
     subprocess.run(
         [
             "tippecanoe", "-z13", "-f", "-l", "buildings", "-x", "id",
+            "--no-tile-size-limit",
             "-o", str(output), str(flatgeobuf),
         ],
         check=True,
