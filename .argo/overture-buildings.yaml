@@ -30,7 +30,7 @@ spec:
   arguments:
     parameters:
     - name: image-tag
-      value: "v0.2.0" # ghcr.io/digitalearthpacific/dep-buildings tag
+      value: "v0.2.1" # ghcr.io/digitalearthpacific/dep-buildings tag
     - name: release
       value: "2026-12-16.0" # Overture release, or "latest" for the newest
     - name: bucket
